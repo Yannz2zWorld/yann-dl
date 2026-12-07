@@ -101,7 +101,8 @@ button.ghost:hover { color: var(--text); background: #27272a; }
 .result h2 { margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
 .files { list-style: none; margin: 0; padding: 0; }
-.files li { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--line); }
+.files li { padding: 12px 16px; border-top: 1px solid var(--line); }
+.file-row { display: flex; align-items: center; gap: 12px; }
 .files li:first-child { border-top: 0; }
 .files .preview { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; background: var(--surface-raised); flex-shrink: 0; }
 .file-type {
@@ -126,6 +127,21 @@ button.ghost:hover { color: var(--text); background: #27272a; }
   text-decoration: none;
 }
 .file-get:hover { background: #27272a; }
+.file-view {
+  flex-shrink: 0;
+  min-height: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--text-soft);
+  font-size: 14px;
+  font-weight: 400;
+}
+.file-view:hover { background: var(--surface-raised); color: var(--text); }
+.player, .large-image { display: block; width: 100%; margin-top: 12px; border-radius: 8px; background: #000; }
+video.player, .large-image { max-height: 480px; object-fit: contain; }
+.player-note { margin: 10px 0 0; font-size: 14px; color: var(--text-faint); }
 
 /* ---------- Bawah ---------- */
 .support { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--line); }

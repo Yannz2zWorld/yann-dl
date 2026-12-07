@@ -1,58 +1,69 @@
 'use strict';
 // GET /api/download?url=<link>
-// Pilih endpoint Yannz API sesuai platform link, ambil hasilnya, terus rapikan jadi daftar file (video / audio / gambar).
-// Kalau endpoint platform gagal atau nggak ada file, dicoba lagi lewat endpoint AIO.
-// Cadangan per sumber (dinonic, nexray, kyzz, ...) udah diurus Yannz API sendiri.
+// Link dicek platform-nya, terus endpoint kategori downloader Yannz API dicoba satu-satu:
+// endpoint platform itu dulu (semua versinya), lalu semua endpoint AIO. Berhenti di endpoint pertama yang ngasih file.
+// Hasilnya dirapikan jadi daftar file: video, audio, gambar, atau file lain (apk, zip, dokumen, ...).
 
 const API_BASE = 'https://apiz2z.web.id';
-const AIO_ENDPOINT = '/api/downloader/aio';
-const REQUEST_TIMEOUT_MS = 50000;
+const REQUEST_TIMEOUT_MS = 30000;
+// batas waktu total semua percobaan (fungsi Vercel maksimal 60 detik)
+const TOTAL_TIME_LIMIT_MS = 55000;
 const MAX_FILES = 40;
 
+const AIO_ENDPOINTS = ['/api/downloader/aio', '/api/download/aio-v3', '/api/download/aio-v2', '/api/download/aio'];
+const YOUTUBE_AUDIO_ENDPOINTS = ['/api/downloader/ytmp3', '/api/download/ytmp3-v2', '/api/downloader/v1/ytmp3', '/api/download/ytmp3'];
+
 const PLATFORMS = [
-  { name: 'TikTok', pattern: /(^|\.)tiktok\.com$/, endpoint: '/api/downloader/tiktok' },
-  { name: 'Instagram', pattern: /(^|\.)instagram\.com$/, endpoint: '/api/downloader/instagram' },
-  { name: 'YouTube', pattern: /(^|\.)(youtube\.com|youtu\.be)$/, endpoint: AIO_ENDPOINT },
-  { name: 'Facebook', pattern: /(^|\.)(facebook\.com|fb\.watch|fb\.com)$/, endpoint: '/api/downloader/facebook' },
-  { name: 'X / Twitter', pattern: /(^|\.)(twitter\.com|x\.com)$/, endpoint: '/api/downloader/twitter' },
-  { name: 'Threads', pattern: /(^|\.)threads\.(net|com)$/, endpoint: '/api/downloader/threads' },
-  { name: 'Pinterest', pattern: /(^|\.)(pinterest\.[a-z.]+|pin\.it)$/, endpoint: '/api/downloader/pinterest' },
-  { name: 'Spotify', pattern: /(^|\.)spotify\.com$/, endpoint: '/api/downloader/spotify' },
-  { name: 'SoundCloud', pattern: /(^|\.)soundcloud\.com$/, endpoint: '/api/downloader/soundcloud' },
-  { name: 'Apple Music', pattern: /^music\.apple\.com$/, endpoint: '/api/downloader/applemusic' },
-  { name: 'CapCut', pattern: /(^|\.)capcut\.com$/, endpoint: '/api/downloader/capcut' },
-  { name: 'Douyin', pattern: /(^|\.)(douyin\.com|iesdouyin\.com)$/, endpoint: '/api/downloader/douyin' },
-  { name: 'RedNote', pattern: /(^|\.)(xiaohongshu\.com|xhslink\.com)$/, endpoint: '/api/downloader/rednote' },
-  { name: 'Likee', pattern: /(^|\.)likee\.(video|com)$/, endpoint: '/api/downloader/likee' },
-  { name: 'Snack Video', pattern: /(^|\.)snackvideo\.com$/, endpoint: '/api/downloader/snackvideo' },
-  { name: 'Bilibili', pattern: /(^|\.)(bilibili\.(com|tv)|b23\.tv)$/, endpoint: '/api/downloader/bilibili' },
-  { name: 'Smule', pattern: /(^|\.)smule\.com$/, endpoint: '/api/downloader/smule' },
-  { name: 'Videy', pattern: /(^|\.)videy\.co$/, endpoint: '/api/downloader/videy' },
-  { name: 'MediaFire', pattern: /(^|\.)mediafire\.com$/, endpoint: '/api/downloader/mediafire' },
-  { name: 'Google Drive', pattern: /^drive\.google\.com$/, endpoint: '/api/downloader/googledrive' },
-  { name: 'MEGA', pattern: /(^|\.)mega\.(nz|io)$/, endpoint: '/api/downloader/mega' },
-  { name: 'Terabox', pattern: /(^|\.)(terabox\.com|1024terabox\.com|teraboxapp\.com)$/, endpoint: '/api/downloader/terabox' },
-  { name: 'Sfile', pattern: /(^|\.)sfile\.mobi$/, endpoint: '/api/downloader/sfile' },
-  { name: 'Pixeldrain', pattern: /(^|\.)pixeldrain\.com$/, endpoint: '/api/download/pixeldrain' },
-  { name: 'KrakenFiles', pattern: /(^|\.)krakenfiles\.com$/, endpoint: '/api/downloader/krakenfiles' }
+  { name: 'TikTok', pattern: /(^|\.)tiktok\.com$/, endpoints: ['/api/downloader/tiktok', '/api/download/tiktok-v2', '/api/download/tiktok'] },
+  { name: 'Instagram', pattern: /(^|\.)instagram\.com$/, endpoints: ['/api/downloader/instagram', '/api/download/instagram-v2', '/api/downloader/v1/instagram', '/api/downloader/v2/instagram', '/api/download/instagram'] },
+  { name: 'YouTube', pattern: /(^|\.)(youtube\.com|youtu\.be)$/, endpoints: ['/api/downloader/aio', '/api/downloader/ytmp4', '/api/downloader/savetube', '/api/downloader/v1/ytmp4', '/api/download/ytmp4'], audioEndpoints: YOUTUBE_AUDIO_ENDPOINTS },
+  { name: 'Facebook', pattern: /(^|\.)(facebook\.com|fb\.watch|fb\.com)$/, endpoints: ['/api/downloader/facebook', '/api/download/facebook-v2', '/api/download/facebook'] },
+  { name: 'X / Twitter', pattern: /(^|\.)(twitter\.com|x\.com)$/, endpoints: ['/api/downloader/twitter', '/api/downloader/twitter-v2'] },
+  { name: 'Threads', pattern: /(^|\.)threads\.(net|com)$/, endpoints: ['/api/downloader/threads', '/api/downloader/threads-v2'] },
+  { name: 'Pinterest', pattern: /(^|\.)(pinterest\.[a-z.]+|pin\.it)$/, endpoints: ['/api/downloader/pinterest', '/api/download/pinterest-v3', '/api/download/pinterest', '/api/download/pinterest-v2'] },
+  { name: 'Spotify', pattern: /(^|\.)spotify\.com$/, endpoints: ['/api/downloader/spotify', '/api/downloader/spotify-v2', '/api/downloader/v1/spotify'] },
+  { name: 'SoundCloud', pattern: /(^|\.)soundcloud\.com$/, endpoints: ['/api/downloader/soundcloud', '/api/download/soundcloud'] },
+  { name: 'Apple Music', pattern: /^music\.apple\.com$/, endpoints: ['/api/downloader/applemusic'] },
+  { name: 'CapCut', pattern: /(^|\.)capcut\.com$/, endpoints: ['/api/downloader/capcut', '/api/download/capcut-v2', '/api/download/capcut'] },
+  { name: 'Douyin', pattern: /(^|\.)(douyin\.com|iesdouyin\.com)$/, endpoints: ['/api/downloader/douyin', '/api/downloader/v1/douyin', '/api/download/douyin'] },
+  { name: 'RedNote', pattern: /(^|\.)(xiaohongshu\.com|xhslink\.com)$/, endpoints: ['/api/downloader/rednote', '/api/download/rednote'] },
+  { name: 'Likee', pattern: /(^|\.)likee\.(video|com)$/, endpoints: ['/api/downloader/likee', '/api/download/likee'] },
+  { name: 'Snack Video', pattern: /(^|\.)snackvideo\.com$/, endpoints: ['/api/downloader/snackvideo', '/api/downloader/snackvideo-v2'] },
+  { name: 'Cocofun', pattern: /(^|\.)cocofun\.com$/, endpoints: ['/api/downloader/cocofun'] },
+  { name: 'Bilibili', pattern: /(^|\.)(bilibili\.(com|tv)|b23\.tv)$/, endpoints: ['/api/downloader/bilibili'] },
+  { name: 'Smule', pattern: /(^|\.)smule\.com$/, endpoints: ['/api/downloader/smule'] },
+  { name: 'Videy', pattern: /(^|\.)videy\.co$/, endpoints: ['/api/downloader/videy', '/api/downloader/videy-v2'] },
+  { name: 'MP4Upload', pattern: /(^|\.)mp4upload\.com$/, endpoints: ['/api/download/mp4upload', '/api/download/mp4upload-v2'] },
+  { name: 'MediaFire', pattern: /(^|\.)mediafire\.com$/, endpoints: ['/api/downloader/mediafire', '/api/download/mediafire-v2', '/api/download/mediafire'] },
+  { name: 'Google Drive', pattern: /^drive\.google\.com$/, endpoints: ['/api/downloader/googledrive'] },
+  { name: 'MEGA', pattern: /(^|\.)mega\.(nz|io)$/, endpoints: ['/api/downloader/mega'] },
+  { name: 'Terabox', pattern: /(^|\.)(terabox\.com|1024terabox\.com|teraboxapp\.com)$/, endpoints: ['/api/downloader/terabox', '/api/download/terabox'] },
+  { name: 'Sfile', pattern: /(^|\.)sfile\.mobi$/, endpoints: ['/api/downloader/sfile', '/api/download/sfile'] },
+  { name: 'Pixeldrain', pattern: /(^|\.)pixeldrain\.com$/, endpoints: ['/api/download/pixeldrain'] },
+  { name: 'KrakenFiles', pattern: /(^|\.)krakenfiles\.com$/, endpoints: ['/api/downloader/krakenfiles', '/api/download/krakenfiles'] },
+  { name: 'GitHub', pattern: /^github\.com$/, endpoints: ['/api/downloader/github', '/api/download/github-v2'] },
+  { name: 'Scribd', pattern: /(^|\.)scribd\.com$/, endpoints: ['/api/downloader/scribd'] },
+  { name: 'APKMODY', pattern: /(^|\.)apkmody\.[a-z]+$/, endpoints: ['/api/download/apkmody'] },
+  { name: 'HappyMod', pattern: /(^|\.)happymod\.[a-z]+$/, endpoints: ['/api/download/happymod'] }
 ];
 
 const VIDEO_PATTERN = /video|mp4|webm|mov|m3u8|nowatermark|nowm|watermark|\bhd\b|\bsd\b/i;
 const AUDIO_PATTERN = /audio|music|mp3|m4a|opus|ogg|wav|flac|sound/i;
 const IMAGE_PATTERN = /image|photo|picture|jpe?g|png|webp|gif|slide/i;
 const THUMBNAIL_KEYS = /^(thumbnail|thumb|cover|poster|origin_cover|dynamic_cover)$/i;
-const TITLE_KEYS = /^(title|caption|desc|description|filename)$/i;
-const SKIPPED_LINK_KEYS = /^(source|webpage|page|original_url|author_url|profile|share_url|avatar)$/i;
+const TITLE_KEYS = /^(title|caption|desc|description|filename|file_name|name)$/i;
+const SKIPPED_LINK_KEYS = /^(source|webpage|page|original_url|author_url|profile|share_url|avatar|creator|website)$/i;
+const PLAIN_LINK_KEYS = /^(url|link|download|downloadurl|download_url|dl|src|href)$/i;
 
 function findPlatform(pageUrl) {
-  const hostName = pageUrl.hostname.replace(/^(www|m)\./, '').toLowerCase();
-  return PLATFORMS.find((platform) => platform.pattern.test(hostName)) || { name: 'Link lain', endpoint: AIO_ENDPOINT };
+  const hostName = pageUrl.hostname.replace(/^(www|m|mobile)\./, '').toLowerCase();
+  return PLATFORMS.find((platform) => platform.pattern.test(hostName)) || { name: 'Link lain', endpoints: [] };
 }
 
-async function callEndpoint(endpointPath, pageUrl) {
+async function callEndpoint(endpointPath, pageUrl, timeLeftMs) {
   const response = await fetch(API_BASE + endpointPath + '?url=' + encodeURIComponent(pageUrl), {
     headers: { Accept: 'application/json', 'User-Agent': 'YannDownloader/1.0' },
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+    signal: AbortSignal.timeout(Math.min(REQUEST_TIMEOUT_MS, timeLeftMs))
   });
   const responseJson = await response.json().catch(() => null);
   if (!response.ok || !responseJson || responseJson.status === false) {
@@ -61,15 +72,39 @@ async function callEndpoint(endpointPath, pageUrl) {
   return responseJson.result !== undefined ? responseJson.result : responseJson;
 }
 
-function readMediaType(hintText, fileUrl) {
+function readMediaType(parentObject, keyName, fileUrl) {
+  // jenis yang ditulis jelas sama sumbernya dipakai duluan
+  const statedType = parentObject && String(parentObject.type || parentObject.mediaType || parentObject.media_type || '').toLowerCase();
+  if (['video', 'audio', 'image', 'photo'].includes(statedType)) return statedType === 'photo' ? 'image' : statedType;
+  const mimeText = parentObject ? String(parentObject.mimeType || parentObject.mime || parentObject.mimetype || '') : '';
+  if (/^video\//i.test(mimeText)) return 'video';
+  if (/^audio\//i.test(mimeText)) return 'audio';
+  if (/^image\//i.test(mimeText)) return 'image';
+
   const cleanUrl = fileUrl.split('?')[0];
   if (/\.(mp3|m4a|opus|ogg|wav|flac|aac)$/i.test(cleanUrl) || /mime(_type)?=audio/i.test(fileUrl)) return 'audio';
-  if (/\.(jpe?g|png|webp|gif|heic)$/i.test(cleanUrl)) return 'image';
-  if (/\.(mp4|webm|mov|mkv|m3u8)$/i.test(cleanUrl) || /mime(_type)?=video/i.test(fileUrl)) return 'video';
+  if (/\.(jpe?g|png|webp|gif|heic|bmp)$/i.test(cleanUrl)) return 'image';
+  if (/\.(mp4|webm|mov|mkv|m3u8|3gp)$/i.test(cleanUrl) || /mime(_type)?=video/i.test(fileUrl)) return 'video';
+  if (/\.(apk|xapk|zip|rar|7z|pdf|docx?|xlsx?|pptx?|txt|exe|iso|tgz|tar|gz)$/i.test(cleanUrl)) return 'file';
+
+  const hintText = keyName + ' ' + (parentObject ? [parentObject.ext, parentObject.extension, parentObject.format, parentObject.quality, parentObject.label].filter(Boolean).join(' ') : '');
   if (AUDIO_PATTERN.test(hintText)) return 'audio';
   if (IMAGE_PATTERN.test(hintText)) return 'image';
   if (VIDEO_PATTERN.test(hintText)) return 'video';
   return 'file';
+}
+
+function readFileLabel(parentObject, keyName, fileType) {
+  const keyLabel = PLAIN_LINK_KEYS.test(keyName) ? '' : keyName;
+  // type kayak "nowatermark" / "hd" dipakai buat label, type umum (video, audio, ...) nggak
+  const typeLabel = parentObject && typeof parentObject.type === 'string' && !/^(video|audio|image|photo|file)$/i.test(parentObject.type) ? parentObject.type : '';
+  let labelText = parentObject
+    ? (parentObject.label || parentObject.qualityLabel || parentObject.quality || parentObject.resolution || parentObject.filename || parentObject.name || typeLabel || keyLabel)
+    : keyLabel;
+  labelText = String(labelText || '');
+  // video YouTube yang cuma gambar (tanpa audio) dikasih tanda biar user nggak bingung
+  if (fileType === 'video' && parentObject && parentObject.qualityLabel && !parentObject.audioQuality && parentObject.is_audio !== true) labelText += ' (tanpa suara)';
+  return labelText.slice(0, 60);
 }
 
 // jalan ke semua isi hasil, kumpulkan link file + judul + thumbnail. Bentuk hasil tiap sumber beda-beda.
@@ -82,7 +117,7 @@ function collectFiles(resultValue, pageUrl) {
   function walk(currentValue, keyName, parentObject) {
     if (typeof currentValue === 'string') {
       if (!/^https?:\/\//i.test(currentValue)) {
-        if (!title && TITLE_KEYS.test(keyName) && currentValue.trim()) title = currentValue.trim();
+        if (!title && TITLE_KEYS.test(keyName) && currentValue.trim().length > 1) title = currentValue.trim();
         return;
       }
       if (THUMBNAIL_KEYS.test(keyName)) {
@@ -91,13 +126,8 @@ function collectFiles(resultValue, pageUrl) {
       }
       if (SKIPPED_LINK_KEYS.test(keyName) || seenUrls.has(currentValue) || files.length >= MAX_FILES) return;
       seenUrls.add(currentValue);
-      const parentHint = parentObject
-        ? [parentObject.type, parentObject.mimeType, parentObject.mime, parentObject.ext, parentObject.extension, parentObject.quality, parentObject.label].filter(Boolean).join(' ')
-        : '';
-      // nama key umum (url, link, ...) nggak dipakai buat label, nanti diganti nama jenis file di halaman
-      const keyLabel = /^(url|link|download|downloadurl|download_url|src|href)$/i.test(keyName) ? '' : keyName;
-      const labelText = parentObject ? (parentObject.label || parentObject.qualityLabel || parentObject.quality || parentObject.type || keyLabel) : keyLabel;
-      files.push({ url: currentValue, type: readMediaType(keyName + ' ' + parentHint, currentValue), label: String(labelText || '').slice(0, 40) });
+      const fileType = readMediaType(parentObject, keyName, currentValue);
+      files.push({ url: currentValue, type: fileType, label: readFileLabel(parentObject, keyName, fileType) });
       return;
     }
     if (Array.isArray(currentValue)) {
@@ -117,9 +147,32 @@ function collectFiles(resultValue, pageUrl) {
   }
 
   walk(resultValue, '', null);
-  const typeOrder = ['video', 'audio', 'image', 'file'];
-  files.sort((firstFile, secondFile) => typeOrder.indexOf(firstFile.type) - typeOrder.indexOf(secondFile.type));
   return { title: title.slice(0, 200), thumbnail, files };
+}
+
+function sortFiles(files) {
+  const typeOrder = ['video', 'audio', 'image', 'file'];
+  return files.sort((firstFile, secondFile) =>
+    (typeOrder.indexOf(firstFile.type) - typeOrder.indexOf(secondFile.type))
+    || (firstFile.label.includes('tanpa suara') - secondFile.label.includes('tanpa suara')));
+}
+
+// coba endpoint satu-satu sampai ada yang ngasih file. null = semua gagal.
+async function tryEndpoints(endpointPaths, pageUrl, startedAt, triedPaths, problems) {
+  for (const endpointPath of endpointPaths) {
+    if (triedPaths.has(endpointPath)) continue;
+    const timeLeftMs = TOTAL_TIME_LIMIT_MS - (Date.now() - startedAt);
+    if (timeLeftMs < 3000) break;
+    triedPaths.add(endpointPath);
+    try {
+      const collected = collectFiles(await callEndpoint(endpointPath, pageUrl, timeLeftMs), pageUrl);
+      if (collected.files.length) return collected;
+      problems.push(endpointPath + ': file nggak ditemukan');
+    } catch (error) {
+      problems.push(endpointPath + ': ' + (error.name === 'TimeoutError' ? 'kelamaan' : error.message));
+    }
+  }
+  return null;
 }
 
 module.exports = async function handleDownload(request, response) {
@@ -135,19 +188,23 @@ module.exports = async function handleDownload(request, response) {
   }
 
   const platform = findPlatform(pageUrl);
-  try {
-    let collected;
-    try {
-      collected = collectFiles(await callEndpoint(platform.endpoint, pageUrl.href), pageUrl.href);
-      if (!collected.files.length) throw new Error('File nggak ditemukan di link ini.');
-    } catch (platformError) {
-      if (platform.endpoint === AIO_ENDPOINT) throw platformError;
-      collected = collectFiles(await callEndpoint(AIO_ENDPOINT, pageUrl.href), pageUrl.href);
-      if (!collected.files.length) throw new Error('File nggak ditemukan di link ini.');
-    }
-    return response.status(200).json({ status: true, platform: platform.name, ...collected });
-  } catch (error) {
-    const isTimeout = error && error.name === 'TimeoutError';
-    return response.status(502).json({ status: false, message: isTimeout ? 'Server kelamaan jawab. Coba lagi nanti.' : (error.message || 'Gagal mengambil data.') });
+  const startedAt = Date.now();
+  const triedPaths = new Set();
+  const problems = [];
+  const collected = await tryEndpoints([...platform.endpoints, ...AIO_ENDPOINTS], pageUrl.href, startedAt, triedPaths, problems);
+  if (!collected) {
+    console.error('Semua endpoint gagal untuk', platform.name, problems.join(' | '));
+    return response.status(502).json({ status: false, message: 'Belum bisa ambil file dari link ini. Pastikan linknya publik, atau coba lagi nanti.' });
   }
+
+  // YouTube: kalau belum ada audio, ambil juga versi audionya
+  if (platform.audioEndpoints && !collected.files.some((fileItem) => fileItem.type === 'audio')) {
+    const audioCollected = await tryEndpoints(platform.audioEndpoints, pageUrl.href, startedAt, triedPaths, problems);
+    if (audioCollected) {
+      const knownUrls = new Set(collected.files.map((fileItem) => fileItem.url));
+      collected.files.push(...audioCollected.files.filter((fileItem) => !knownUrls.has(fileItem.url)));
+    }
+  }
+
+  return response.status(200).json({ status: true, platform: platform.name, title: collected.title, thumbnail: collected.thumbnail, files: sortFiles(collected.files).slice(0, MAX_FILES) });
 };
