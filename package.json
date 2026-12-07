@@ -1,0 +1,6 @@
+{
+  "name": "yann-dl",
+  "private": true,
+  "description": "Yann Downloader: download video, audio, dan gambar pakai link. Data dari Yannz API.",
+  "engines": { "node": ">=20" }
+}

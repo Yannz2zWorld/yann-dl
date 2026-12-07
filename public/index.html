@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c0c0d">
+  <meta name="description" content="Yann Downloader: download video, audio, dan gambar dari TikTok, Instagram, YouTube, dan lainnya cukup pakai link.">
+  <title>Yann Downloader</title>
+  <link rel="icon" href="/favicon.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><img src="/assets/mark.svg" alt="" width="34" height="34"><span>Yann Downloader</span></a>
+  </header>
+
+  <main class="page">
+    <section class="intro">
+      <img class="logo" src="/assets/logo.png" alt="Yann Downloader" width="600" height="327">
+      <p>Tempel link video, musik, atau foto. Hasilnya langsung bisa diunduh.</p>
+    </section>
+
+    <form class="search" id="downloadForm" autocomplete="off" novalidate>
+      <label class="visually-hidden" for="linkInput">Link</label>
+      <input id="linkInput" type="url" inputmode="url" placeholder="Tempel link di sini" required>
+      <button id="pasteButton" type="button" class="ghost">Tempel</button>
+      <button id="submitButton" type="submit">Download</button>
+    </form>
+    <p class="status" id="statusText" role="status" hidden></p>
+
+    <section class="result" id="resultBox" hidden>
+      <div class="result-head">
+        <img class="thumb" id="thumbImage" alt="" referrerpolicy="no-referrer" hidden>
+        <div>
+          <p class="platform" id="platformText"></p>
+          <h2 id="titleText"></h2>
+        </div>
+      </div>
+      <ul class="files" id="fileList"></ul>
+    </section>
+
+    <section class="support">
+      <h3>Bisa dari</h3>
+      <p>TikTok · Instagram · YouTube · Facebook · X / Twitter · Threads · Pinterest · Spotify · SoundCloud · Apple Music · CapCut · Douyin · RedNote · Likee · Snack Video · Bilibili · Smule · Videy · MediaFire · Google Drive · MEGA · Terabox · Sfile · Pixeldrain · KrakenFiles</p>
+      <p class="muted">Link lain dicoba lewat downloader serba bisa (AIO).</p>
+    </section>
+  </main>
+
+  <footer class="footer">Yann Downloader · data dari <a href="https://apiz2z.web.id" rel="noopener">Yannz API</a></footer>
+</body>
+</html>

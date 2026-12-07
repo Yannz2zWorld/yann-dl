@@ -1,0 +1,144 @@
+/* Yann Downloader: hitam ke abu-abu, polos, tanpa efek. */
+:root {
+  --background: #0c0c0d;
+  --surface: #161618;
+  --surface-raised: #1f1f22;
+  --line: #2c2c30;
+  --text: #ececee;
+  --text-soft: #a1a1aa;
+  --text-faint: #71717a;
+  --button: #e4e4e7;
+  --button-text: #0c0c0d;
+  --danger: #f87171;
+  --radius: 12px;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+  color: var(--text);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--text); }
+img { max-width: 100%; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.muted { color: var(--text-faint); }
+
+/* ---------- Atas ---------- */
+.topbar {
+  display: flex;
+  align-items: center;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 700; letter-spacing: -0.2px; }
+
+/* ---------- Isi ---------- */
+.page { width: 100%; max-width: 720px; margin: 0 auto; padding: 32px 20px 48px; flex: 1; }
+.intro { text-align: center; margin-bottom: 28px; }
+.logo { width: 300px; height: auto; display: block; margin: 0 auto 8px; }
+.intro p { margin: 0; color: var(--text-soft); }
+
+.search {
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+.search input::placeholder { color: var(--text-faint); }
+.search input:focus { outline: none; }
+button {
+  padding: 0 18px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--button);
+  color: var(--button-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+button:hover { background: #ffffff; }
+button:disabled { opacity: 0.55; cursor: wait; }
+button.ghost { background: var(--surface-raised); color: var(--text-soft); font-weight: 400; }
+button.ghost:hover { color: var(--text); background: #27272a; }
+
+.status { margin: 14px 2px 0; color: var(--text-soft); }
+.status.is-error { color: var(--danger); }
+
+/* ---------- Hasil ---------- */
+.result {
+  margin-top: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.result-head { display: flex; gap: 14px; align-items: center; padding: 16px; border-bottom: 1px solid var(--line); }
+.thumb { width: 88px; height: 88px; object-fit: cover; border-radius: 8px; flex-shrink: 0; background: var(--surface-raised); }
+.platform { margin: 0 0 2px; font-size: 13px; color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.6px; }
+.result h2 { margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+.files { list-style: none; margin: 0; padding: 0; }
+.files li { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--line); }
+.files li:first-child { border-top: 0; }
+.files .preview { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; background: var(--surface-raised); flex-shrink: 0; }
+.file-type {
+  flex-shrink: 0;
+  width: 64px;
+  padding: 3px 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-soft);
+}
+.file-label { flex: 1; min-width: 0; color: var(--text-soft); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-get {
+  flex-shrink: 0;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.file-get:hover { background: #27272a; }
+
+/* ---------- Bawah ---------- */
+.support { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--line); }
+.support h3 { margin: 0 0 6px; font-size: 14px; color: var(--text-soft); font-weight: 600; }
+.support p { margin: 0 0 6px; font-size: 14px; color: var(--text-soft); }
+.footer { padding: 18px 20px; border-top: 1px solid var(--line); text-align: center; font-size: 13px; color: var(--text-faint); }
+.footer a { color: var(--text-soft); }
+
+@media (max-width: 520px) {
+  .page { padding-top: 20px; }
+  .logo { width: 240px; }
+  .search { flex-wrap: wrap; }
+  .search input { flex-basis: 100%; }
+  .search button { flex: 1; }
+  .file-type { width: 56px; }
+}
