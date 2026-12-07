@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c0c0d">
+  <meta name="description" content="Yann Downloader: download video, audio, gambar, dan file cukup pakai link.">
+  <title>Yann Downloader</title>
+  <link rel="icon" href="/favicon.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/intro.js"></script>
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <div class="intro-screen" id="introScreen" aria-hidden="true">
+    <div class="intro-stage">
+      <svg class="intro-mark" viewBox="0 0 240 240" width="240" height="240">
+        <defs><clipPath id="introTileClip"><rect x="35" y="35" width="170" height="170" rx="44"/></clipPath></defs>
+        <g transform="rotate(-6 120 120)">
+          <rect x="45" y="47" width="170" height="170" rx="44" fill="#18181b"/>
+          <rect x="35" y="35" width="170" height="170" rx="44" fill="#d4d4d8"/>
+          <path d="M35 168 C 90 196 150 190 205 160 V 205 H 35 Z" fill="#a1a1aa" clip-path="url(#introTileClip)"/>
+          <rect x="35" y="35" width="170" height="170" rx="44" fill="none" stroke="#18181b" stroke-width="10"/>
+          <path class="intro-shine" d="M62 112 C 62 82 78 64 104 60" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
+          <g class="intro-tray">
+            <path d="M76 140 V 160 Q 76 172 88 172 H 152 Q 164 172 164 160 V 140" fill="none" stroke="#18181b" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M76 140 V 160 Q 76 172 88 172 H 152 Q 164 172 164 160 V 140" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+          </g>
+          <g clip-path="url(#introTileClip)">
+            <path class="intro-arrow" d="M108 64 H 132 V 106 H 154 L 120 146 L 86 106 H 108 Z" fill="#ffffff" stroke="#18181b" stroke-width="8" stroke-linejoin="round"/>
+          </g>
+        </g>
+      </svg>
+      <img class="intro-word" src="/assets/wordmark.webp" alt="" width="640" height="89">
+    </div>
+  </div>
+
+  <header class="topbar">
+    <a class="brand" href="/#download"><img src="/assets/mark.svg" alt="" width="34" height="34"><span>Yann Downloader</span></a>
+  </header>
+
+  <main class="page">
+    <section class="intro">
+      <img class="logo" src="/assets/logo.webp" alt="Yann Downloader" width="600" height="332">
+      <p>Tempel link video, musik, foto, atau file. Hasilnya bisa diputar dan diunduh.</p>
+    </section>
+
+    <section id="download" class="download-area">
+      <form class="search is-locked" id="downloadForm" autocomplete="off" novalidate>
+        <label class="visually-hidden" for="linkInput">Link</label>
+        <input id="linkInput" type="url" inputmode="url" placeholder="Tempel link di sini" required disabled>
+        <button id="pasteButton" type="button" class="ghost" disabled>Tempel</button>
+        <button id="submitButton" type="submit" disabled>Download</button>
+      </form>
+
+      <div class="verify" id="verifyBox" hidden>
+        <p class="verify-text"><span class="verify-dot"></span>Verifikasi dulu untuk keamanan</p>
+        <div id="turnstileBox"></div>
+      </div>
+
+      <p class="status" id="statusText" role="status" hidden></p>
+
+      <section class="result" id="resultBox" hidden>
+        <div class="result-head">
+          <img class="thumb" id="thumbImage" alt="" referrerpolicy="no-referrer" hidden>
+          <div>
+            <p class="platform" id="platformText"></p>
+            <h2 id="titleText"></h2>
+          </div>
+        </div>
+        <ul class="files" id="fileList"></ul>
+      </section>
+    </section>
+
+    <section class="support">
+      <h3>Bisa dari</h3>
+      <p>TikTok · Instagram · YouTube · Facebook · X / Twitter · Threads · Pinterest · Spotify · SoundCloud · Apple Music · CapCut · Douyin · RedNote · Likee · Snack Video · Bilibili · Smule · Cocofun · Videy · MP4Upload · MediaFire · Google Drive · MEGA · Terabox · Sfile · Pixeldrain · KrakenFiles · GitHub · Scribd · APKMODY · HappyMod</p>
+      <p class="muted">Hasil bisa berupa video, audio, gambar, atau file (apk, zip, pdf, dan lainnya). Link lain tetap dicoba. Kalau satu sumber error, otomatis pindah ke sumber cadangan.</p>
+    </section>
+  </main>
+
+  <footer class="footer">Yann Downloader</footer>
+</body>
+</html>

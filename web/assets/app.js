@@ -1,5 +1,5 @@
 'use strict';
-// Kirim link ke /api/download, tampilkan daftar file yang bisa diunduh.
+// Semua permintaan dikirim POST ke "/" (alamat halaman sendiri). Sebelum lolos verifikasi Cloudflare, kolom link dikunci (abu-abu).
 
 const downloadForm = document.getElementById('downloadForm');
 const linkInput = document.getElementById('linkInput');
@@ -11,6 +11,9 @@ const thumbImage = document.getElementById('thumbImage');
 const platformText = document.getElementById('platformText');
 const titleText = document.getElementById('titleText');
 const fileList = document.getElementById('fileList');
+const verifyBox = document.getElementById('verifyBox');
+const turnstileBox = document.getElementById('turnstileBox');
+const TURNSTILE_SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileReady';
 
 const TYPE_NAMES = { video: 'Video', audio: 'Audio', image: 'Gambar', file: 'File' };
 
@@ -112,6 +115,80 @@ function showResult(resultData) {
   resultBox.hidden = false;
 }
 
+async function sendRequest(requestBody) {
+  const response = await fetch('/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify(requestBody)
+  });
+  const responseJson = await response.json().catch(() => null);
+  if (!response.ok || !responseJson || !responseJson.status) {
+    const requestError = new Error((responseJson && responseJson.message) || 'Gagal mengambil data.');
+    requestError.needVerify = Boolean(responseJson && responseJson.needVerify);
+    throw requestError;
+  }
+  return responseJson;
+}
+
+function setLocked(isLocked) {
+  downloadForm.classList.toggle('is-locked', isLocked);
+  linkInput.disabled = isLocked;
+  pasteButton.disabled = isLocked;
+  submitButton.disabled = isLocked;
+  verifyBox.hidden = !isLocked;
+}
+
+let turnstileSiteKey = null;
+let turnstileWidgetId = null;
+
+function showTurnstile() {
+  setLocked(true);
+  if (window.turnstile) {
+    if (turnstileWidgetId === null) {
+      turnstileWidgetId = window.turnstile.render(turnstileBox, {
+        sitekey: turnstileSiteKey,
+        theme: 'dark',
+        language: 'id',
+        callback: async (token) => {
+          try {
+            await sendRequest({ action: 'verify', token });
+            setLocked(false);
+            showStatus('');
+            linkInput.focus();
+          } catch (error) {
+            showStatus(error.message, true);
+            window.turnstile.reset(turnstileWidgetId);
+          }
+        },
+        'error-callback': () => showStatus('Verifikasi Cloudflare gagal dimuat. Muat ulang halaman ya.', true)
+      });
+    } else {
+      window.turnstile.reset(turnstileWidgetId);
+    }
+    return;
+  }
+  window.onTurnstileReady = showTurnstile;
+  if (!document.querySelector('script[data-turnstile]')) {
+    const turnstileScript = document.createElement('script');
+    turnstileScript.src = TURNSTILE_SCRIPT_URL;
+    turnstileScript.async = true;
+    turnstileScript.dataset.turnstile = '1';
+    document.head.append(turnstileScript);
+  }
+}
+
+async function startPage() {
+  try {
+    const pageConfig = await sendRequest({ action: 'config' });
+    turnstileSiteKey = pageConfig.siteKey;
+    if (turnstileSiteKey && !pageConfig.verified) showTurnstile();
+    else setLocked(false);
+  } catch {
+    showStatus('Server lagi sibuk. Muat ulang halaman sebentar lagi.', true);
+  }
+}
+
 pasteButton.addEventListener('click', async () => {
   try {
     linkInput.value = (await navigator.clipboard.readText()).trim();
@@ -132,14 +209,20 @@ downloadForm.addEventListener('submit', async (event) => {
   submitButton.disabled = true;
   showStatus('Mengambil data… (kalau satu sumber error, otomatis dicoba sumber lain)');
   try {
-    const response = await fetch('/api/download?url=' + encodeURIComponent(pageLink));
-    const resultData = await response.json().catch(() => null);
-    if (!response.ok || !resultData || !resultData.status) throw new Error((resultData && resultData.message) || 'Gagal mengambil data.');
+    const resultData = await sendRequest({ action: 'download', url: pageLink });
     showStatus('');
     showResult(resultData);
   } catch (error) {
+    // verifikasi udah lewat 30 menit -> kunci lagi & minta verifikasi ulang
+    if (error.needVerify && turnstileSiteKey) {
+      showStatus('Verifikasi keamanan udah habis, verifikasi lagi ya.', true);
+      showTurnstile();
+      return;
+    }
     showStatus(error.message || 'Gagal mengambil data. Coba lagi nanti.', true);
   } finally {
-    submitButton.disabled = false;
+    if (!downloadForm.classList.contains('is-locked')) submitButton.disabled = false;
   }
 });
+
+startPage();

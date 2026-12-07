@@ -1,10 +1,22 @@
 'use strict';
-// GET /api/download?url=<link>
+// Server Yann Downloader. Halaman cuma kirim POST ke "/" (diarahkan ke sini lewat vercel.json), alamat /api langsung = 404.
+//   { action: 'config' }            -> site key Turnstile + udah lolos verifikasi atau belum
+//   { action: 'verify', token }     -> cek token Turnstile ke Cloudflare, kasih cookie lolos 30 menit
+//   { action: 'download', url }     -> ambil file dari link (wajib lolos verifikasi kalau Turnstile aktif)
+// Alamat Yannz API diambil dari env YANNZ_API_BASE, nggak ditulis di kode. Turnstile aktif kalau env TURNSTILE_SITE_KEY & TURNSTILE_SECRET_KEY diisi.
+//
 // Link dicek platform-nya, terus endpoint kategori downloader Yannz API dicoba satu-satu:
 // endpoint platform itu dulu (semua versinya), lalu semua endpoint AIO. Berhenti di endpoint pertama yang ngasih file.
 // Hasilnya dirapikan jadi daftar file: video, audio, gambar, atau file lain (apk, zip, dokumen, ...).
 
-const API_BASE = 'https://apiz2z.web.id';
+const crypto = require('crypto');
+
+const API_BASE = process.env.YANNZ_API_BASE;
+const TURNSTILE_SITE_KEY = process.env.TURNSTILE_SITE_KEY;
+const TURNSTILE_SECRET_KEY = process.env.TURNSTILE_SECRET_KEY;
+const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+const PASS_COOKIE_NAME = 'yd_pass';
+const PASS_SECONDS = 30 * 60;
 const REQUEST_TIMEOUT_MS = 30000;
 // batas waktu total semua percobaan (fungsi Vercel maksimal 60 detik)
 const TOTAL_TIME_LIMIT_MS = 55000;
@@ -175,13 +187,64 @@ async function tryEndpoints(endpointPaths, pageUrl, startedAt, triedPaths, probl
   return null;
 }
 
-module.exports = async function handleDownload(request, response) {
-  response.setHeader('Cache-Control', 'no-store');
-  if (request.method !== 'GET') return response.status(405).json({ status: false, message: 'Pakai GET.' });
+const isTurnstileOn = () => Boolean(TURNSTILE_SITE_KEY && TURNSTILE_SECRET_KEY);
+
+function signPass(expiresAt) {
+  return crypto.createHmac('sha256', 'yann-dl-pass:' + TURNSTILE_SECRET_KEY).update(String(expiresAt)).digest('hex');
+}
+
+function hasPass(request) {
+  if (!isTurnstileOn()) return true;
+  const cookieMatch = String(request.headers.cookie || '').match(new RegExp('(?:^|;\\s*)' + PASS_COOKIE_NAME + '=(\\d+)\\.([a-f0-9]{64})'));
+  if (!cookieMatch || Number(cookieMatch[1]) < Date.now()) return false;
+  const expectedSign = Buffer.from(signPass(cookieMatch[1]), 'hex');
+  const givenSign = Buffer.from(cookieMatch[2], 'hex');
+  return expectedSign.length === givenSign.length && crypto.timingSafeEqual(expectedSign, givenSign);
+}
+
+async function checkTurnstileToken(token, request) {
+  const formBody = new URLSearchParams({ secret: TURNSTILE_SECRET_KEY, response: token });
+  const visitorIp = String(request.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  if (visitorIp) formBody.set('remoteip', visitorIp);
+  const verifyResponse = await fetch(TURNSTILE_VERIFY_URL, { method: 'POST', body: formBody, signal: AbortSignal.timeout(10000) });
+  const verifyJson = await verifyResponse.json().catch(() => null);
+  return Boolean(verifyJson && verifyJson.success);
+}
+
+async function readBody(request) {
+  if (request.body && typeof request.body === 'object') return request.body;
+  try {
+    return JSON.parse(typeof request.body === 'string' ? request.body : '{}');
+  } catch {
+    return {};
+  }
+}
+
+async function handleConfig(request, response) {
+  return response.status(200).json({ status: true, siteKey: isTurnstileOn() ? TURNSTILE_SITE_KEY : null, verified: hasPass(request) });
+}
+
+async function handleVerify(request, response, requestBody) {
+  if (!isTurnstileOn()) return response.status(200).json({ status: true });
+  const token = String(requestBody.token || '');
+  if (!token || !(await checkTurnstileToken(token, request).catch(() => false))) {
+    return response.status(403).json({ status: false, message: 'Verifikasi gagal. Coba lagi ya.' });
+  }
+  const expiresAt = Date.now() + PASS_SECONDS * 1000;
+  response.setHeader('Set-Cookie', `${PASS_COOKIE_NAME}=${expiresAt}.${signPass(expiresAt)}; Max-Age=${PASS_SECONDS}; Path=/; SameSite=Strict; Secure; HttpOnly`);
+  return response.status(200).json({ status: true });
+}
+
+async function handleDownload(request, response, requestBody) {
+  if (!hasPass(request)) return response.status(403).json({ status: false, needVerify: true, message: 'Verifikasi keamanan dulu ya.' });
+  if (!API_BASE) {
+    console.error('YANNZ_API_BASE belum diisi di env');
+    return response.status(503).json({ status: false, message: 'Server lagi disiapkan. Coba lagi nanti.' });
+  }
 
   let pageUrl;
   try {
-    pageUrl = new URL(String(request.query.url || '').trim());
+    pageUrl = new URL(String(requestBody.url || '').trim());
     if (!/^https?:$/.test(pageUrl.protocol)) throw new Error('bukan http');
   } catch {
     return response.status(400).json({ status: false, message: 'Link nggak valid.' });
@@ -207,4 +270,14 @@ module.exports = async function handleDownload(request, response) {
   }
 
   return response.status(200).json({ status: true, platform: platform.name, title: collected.title, thumbnail: collected.thumbnail, files: sortFiles(collected.files).slice(0, MAX_FILES) });
+}
+
+module.exports = async function handleRequest(request, response) {
+  response.setHeader('Cache-Control', 'no-store');
+  if (request.method !== 'POST') return response.status(404).json({ status: false, message: 'Nggak ditemukan.' });
+  const requestBody = await readBody(request);
+  if (requestBody.action === 'config') return handleConfig(request, response);
+  if (requestBody.action === 'verify') return handleVerify(request, response, requestBody);
+  if (requestBody.action === 'download') return handleDownload(request, response, requestBody);
+  return response.status(400).json({ status: false, message: 'Permintaan nggak dikenal.' });
 };

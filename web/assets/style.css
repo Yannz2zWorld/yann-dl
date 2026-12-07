@@ -143,12 +143,30 @@ button.ghost:hover { color: var(--text); background: #27272a; }
 video.player, .large-image { max-height: 480px; object-fit: contain; }
 .player-note { margin: 10px 0 0; font-size: 14px; color: var(--text-faint); }
 
+/* ---------- Kunci sebelum verifikasi Cloudflare ---------- */
+.search.is-locked { opacity: 0.45; filter: grayscale(1); }
+.search.is-locked input, .search.is-locked button { cursor: not-allowed; }
+.search.is-locked button, .search.is-locked button:hover { background: #3f3f46; color: #a1a1aa; }
+.search { transition: opacity 0.35s ease, filter 0.35s ease; }
+.verify {
+  margin-top: 12px;
+  padding: 14px 16px 12px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.verify-text { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-soft); }
+.verify-dot { width: 8px; height: 8px; border-radius: 2px; background: #71717a; }
+#turnstileBox { min-height: 65px; }
+
 /* ---------- Bawah ---------- */
 .support { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--line); }
 .support h3 { margin: 0 0 6px; font-size: 14px; color: var(--text-soft); font-weight: 600; }
 .support p { margin: 0 0 6px; font-size: 14px; color: var(--text-soft); }
 .footer { padding: 18px 20px; border-top: 1px solid var(--line); text-align: center; font-size: 13px; color: var(--text-faint); }
-.footer a { color: var(--text-soft); }
 
 @media (max-width: 520px) {
   .page { padding-top: 20px; }
@@ -158,3 +176,68 @@ video.player, .large-image { max-height: 480px; object-fit: contain; }
   .search button { flex: 1; }
   .file-type { width: 56px; }
 }
+
+/* ---------- Animasi masuk ----------
+   Logo jatuh & nempel, panah turun masuk wadah, tulisan kebuka, terus layar hilang. Total ±2,6 detik. */
+.intro-screen { display: none; }
+html.intro-play { overflow: hidden; }
+html.intro-play .intro-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--background);
+  animation: introOut 0.45s 2.15s ease-in forwards;
+}
+.intro-stage { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.intro-mark { width: 168px; height: 168px; overflow: visible; }
+.intro-word { width: min(420px, 80vw); height: auto; }
+
+html.intro-play .intro-mark { animation: markDrop 0.75s cubic-bezier(0.3, 1.35, 0.5, 1) both; transform-origin: 50% 100%; }
+html.intro-play .intro-arrow { animation: arrowDrop 0.95s 0.55s cubic-bezier(0.5, 0, 0.3, 1) both; }
+html.intro-play .intro-tray { animation: trayBump 0.32s 0.92s ease-out both; transform-box: fill-box; transform-origin: 50% 100%; }
+html.intro-play .intro-shine { animation: shineIn 0.3s 0.5s ease-out both; }
+html.intro-play .intro-word { animation: wordOpen 0.55s 1.35s cubic-bezier(0.7, 0, 0.2, 1) both; }
+html.intro-play .intro-stage { animation: stageAway 0.5s 1.95s cubic-bezier(0.6, 0, 0.9, 0.4) forwards; }
+html.intro-play .topbar, html.intro-play .page { animation: pageIn 0.55s 2.2s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+@keyframes markDrop {
+  0% { transform: translateY(-75vh) rotate(-24deg); }
+  62% { transform: translateY(0) rotate(4deg) scale(1.06, 0.9); }
+  80% { transform: translateY(-10px) rotate(-2deg) scale(0.98, 1.03); }
+  100% { transform: none; }
+}
+@keyframes arrowDrop {
+  0% { transform: translateY(-130px); }
+  45% { transform: translateY(10px); }
+  62% { transform: translateY(-4px); }
+  78% { transform: translateY(6px); }
+  100% { transform: translateY(0); }
+}
+@keyframes trayBump {
+  0% { transform: none; }
+  45% { transform: scale(1.08, 0.84); }
+  100% { transform: none; }
+}
+@keyframes shineIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wordOpen {
+  from { clip-path: inset(0 100% 0 0); transform: translateX(-14px); }
+  to { clip-path: inset(0 0 0 0); transform: none; }
+}
+@keyframes stageAway {
+  to { transform: translateY(-36px) scale(0.92); opacity: 0; }
+}
+@keyframes introOut {
+  to { opacity: 0; visibility: hidden; }
+}
+@keyframes pageIn {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- 404 ---------- */
+.not-found { text-align: center; padding-top: 18vh; }
+.not-found h1 { margin: 0; font-size: 64px; }
+.not-found p { color: var(--text-soft); }

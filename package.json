@@ -1,6 +1,12 @@
 {
   "name": "yann-dl",
   "private": true,
-  "description": "Yann Downloader: download video, audio, dan gambar pakai link. Data dari Yannz API.",
-  "engines": { "node": ">=20" }
+  "description": "Yann Downloader: download video, audio, gambar, dan file pakai link.",
+  "scripts": {
+    "build": "node build.js"
+  },
+  "engines": { "node": ">=20" },
+  "devDependencies": {
+    "javascript-obfuscator": "^5.11.0"
+  }
 }
