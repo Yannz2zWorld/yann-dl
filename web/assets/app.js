@@ -7,15 +7,21 @@ const pasteButton = document.getElementById('pasteButton');
 const submitButton = document.getElementById('submitButton');
 const statusText = document.getElementById('statusText');
 const resultBox = document.getElementById('resultBox');
-const thumbImage = document.getElementById('thumbImage');
 const platformText = document.getElementById('platformText');
 const titleText = document.getElementById('titleText');
-const fileList = document.getElementById('fileList');
+const viewerBox = document.getElementById('viewerBox');
+const videoGroup = document.getElementById('videoGroup');
+const videoOptions = document.getElementById('videoOptions');
+const videoDownload = document.getElementById('videoDownload');
+const audioGroup = document.getElementById('audioGroup');
+const audioList = document.getElementById('audioList');
+const imageGroup = document.getElementById('imageGroup');
+const imageGrid = document.getElementById('imageGrid');
+const otherGroup = document.getElementById('otherGroup');
+const otherList = document.getElementById('otherList');
 const verifyBox = document.getElementById('verifyBox');
 const turnstileBox = document.getElementById('turnstileBox');
 const TURNSTILE_SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileReady';
-
-const TYPE_NAMES = { video: 'Video', audio: 'Audio', image: 'Gambar', file: 'File' };
 
 function showStatus(message, isError = false) {
   statusText.textContent = message;
@@ -23,95 +29,145 @@ function showStatus(message, isError = false) {
   statusText.hidden = !message;
 }
 
-function makePlayer(fileItem) {
-  const player = document.createElement(fileItem.type === 'audio' ? 'audio' : 'video');
-  player.className = 'player';
-  player.src = fileItem.url;
-  player.controls = true;
-  player.preload = 'metadata';
-  player.setAttribute('playsinline', '');
-  player.referrerPolicy = 'no-referrer';
-  player.addEventListener('error', () => {
-    const notice = document.createElement('p');
-    notice.className = 'player-note';
-    notice.textContent = 'Nggak bisa diputar di sini, langsung unduh aja.';
-    player.replaceWith(notice);
-  });
-  return player;
+function readWatermarkText(watermark) {
+  if (watermark === false) return 'Tanpa WM';
+  if (watermark === true) return 'Ada WM';
+  return 'WM belum pasti';
 }
 
-function makeFileRow(fileItem) {
-  const row = document.createElement('li');
-  const rowTop = document.createElement('div');
-  rowTop.className = 'file-row';
-  if (fileItem.type === 'image') {
-    const preview = document.createElement('img');
-    preview.className = 'preview';
-    preview.src = fileItem.url;
-    preview.alt = '';
-    preview.loading = 'lazy';
-    preview.referrerPolicy = 'no-referrer';
-    rowTop.append(preview);
-  } else {
-    const typeText = document.createElement('span');
-    typeText.className = 'file-type';
-    typeText.textContent = TYPE_NAMES[fileItem.type] || 'File';
-    rowTop.append(typeText);
-  }
-  const labelText = document.createElement('span');
-  labelText.className = 'file-label';
-  labelText.textContent = fileItem.label || TYPE_NAMES[fileItem.type];
-  rowTop.append(labelText);
+function makeTag(tagText, tagKind = '') {
+  const tag = document.createElement('span');
+  tag.className = 'tag' + (tagKind ? ' tag-' + tagKind : '');
+  tag.textContent = tagText;
+  return tag;
+}
 
-  // video & audio bisa diputar dulu sebelum diunduh, gambar bisa dibuka besar
-  if (fileItem.type === 'video' || fileItem.type === 'audio' || fileItem.type === 'image') {
-    const viewButton = document.createElement('button');
-    viewButton.type = 'button';
-    viewButton.className = 'file-view';
-    viewButton.textContent = fileItem.type === 'image' ? 'Lihat' : 'Putar';
-    viewButton.addEventListener('click', () => {
-      const shownView = row.querySelector('.player, .player-note, .large-image');
-      if (shownView) {
-        shownView.remove();
-        viewButton.textContent = fileItem.type === 'image' ? 'Lihat' : 'Putar';
-        return;
-      }
-      if (fileItem.type === 'image') {
-        const largeImage = document.createElement('img');
-        largeImage.className = 'large-image';
-        largeImage.src = fileItem.url;
-        largeImage.alt = '';
-        largeImage.referrerPolicy = 'no-referrer';
-        row.append(largeImage);
-      } else {
-        const player = makePlayer(fileItem);
-        row.append(player);
-        player.play().catch(() => {});
-      }
-      viewButton.textContent = 'Tutup';
-    });
-    rowTop.append(viewButton);
-  }
-
+function makeDownloadLink(fileUrl, linkText, linkClass) {
   const downloadLink = document.createElement('a');
-  downloadLink.className = 'file-get';
-  downloadLink.href = fileItem.url;
+  downloadLink.className = linkClass;
+  downloadLink.href = fileUrl;
   downloadLink.target = '_blank';
   downloadLink.rel = 'noopener noreferrer';
   downloadLink.referrerPolicy = 'no-referrer';
   downloadLink.download = '';
-  downloadLink.textContent = 'Unduh';
-  rowTop.append(downloadLink);
+  downloadLink.textContent = linkText;
+  return downloadLink;
+}
+
+function makeImage(imageUrl, imageClass) {
+  const imageElement = document.createElement('img');
+  imageElement.className = imageClass;
+  imageElement.src = imageUrl;
+  imageElement.alt = '';
+  imageElement.loading = 'lazy';
+  imageElement.referrerPolicy = 'no-referrer';
+  return imageElement;
+}
+
+function makeMediaPlayer(mediaType, mediaUrl, posterUrl) {
+  const player = document.createElement(mediaType === 'audio' ? 'audio' : 'video');
+  player.className = mediaType === 'audio' ? 'audio-player' : 'video-player';
+  player.controls = true;
+  player.preload = 'metadata';
+  player.referrerPolicy = 'no-referrer';
+  if (mediaType === 'video') {
+    player.setAttribute('playsinline', '');
+    if (posterUrl) player.poster = posterUrl;
+  }
+  player.src = mediaUrl;
+  player.addEventListener('error', () => {
+    if (player.nextElementSibling && player.nextElementSibling.classList.contains('player-note')) return;
+    const notice = document.createElement('p');
+    notice.className = 'player-note';
+    notice.textContent = 'Nggak bisa diputar di browser, tapi tetap bisa didownload.';
+    player.after(notice);
+  });
+  return player;
+}
+
+// tampilan video di atas, pilihan resolusi di bawahnya, tombol download ikut resolusi yang dipilih
+function showVideos(videoFiles, posterUrl) {
+  const player = makeMediaPlayer('video', (videoFiles.find((videoFile) => videoFile.hasAudio) || videoFiles[0]).url, posterUrl);
+  viewerBox.append(player);
+  videoOptions.replaceChildren();
+
+  function chooseVideo(videoFile, optionButton) {
+    for (const otherButton of videoOptions.children) otherButton.setAttribute('aria-checked', String(otherButton === optionButton));
+    const playerNote = viewerBox.querySelector('.player-note');
+    if (playerNote) playerNote.remove();
+    if (player.src !== videoFile.url) player.src = videoFile.url;
+    videoDownload.href = videoFile.url;
+    videoDownload.textContent = 'Download ' + (videoFile.resolutionText || 'video') + ' · ' + readWatermarkText(videoFile.watermark) + (videoFile.hasAudio ? '' : ' · tanpa suara');
+  }
+
+  videoFiles.forEach((videoFile) => {
+    const optionButton = document.createElement('button');
+    optionButton.type = 'button';
+    optionButton.className = 'choose-option';
+    optionButton.setAttribute('role', 'radio');
+    const resolutionLabel = document.createElement('strong');
+    resolutionLabel.textContent = videoFile.resolutionText || 'Biasa';
+    optionButton.append(resolutionLabel, makeTag(readWatermarkText(videoFile.watermark), videoFile.watermark === false ? 'good' : videoFile.watermark === true ? 'warn' : ''));
+    if (!videoFile.hasAudio) optionButton.append(makeTag('Tanpa suara', 'warn'));
+    if (videoFile.extension) optionButton.append(makeTag(videoFile.extension.toUpperCase()));
+    optionButton.addEventListener('click', () => chooseVideo(videoFile, optionButton));
+    videoOptions.append(optionButton);
+  });
+  // pilihan awal: resolusi terbesar yang ada suaranya
+  const firstWithAudio = Math.max(0, videoFiles.findIndex((videoFile) => videoFile.hasAudio));
+  chooseVideo(videoFiles[firstWithAudio], videoOptions.children[firstWithAudio]);
+  videoGroup.hidden = false;
+}
+
+function makeFileRow(fileItem, rowLabel, withPlayer) {
+  const row = document.createElement('li');
+  const rowTop = document.createElement('div');
+  rowTop.className = 'file-row';
+  const labelText = document.createElement('span');
+  labelText.className = 'file-label';
+  labelText.textContent = rowLabel;
+  rowTop.append(labelText, makeDownloadLink(fileItem.url, 'Download', 'file-get'));
   row.append(rowTop);
+  if (withPlayer) row.append(makeMediaPlayer('audio', fileItem.url));
   return row;
 }
 
 function showResult(resultData) {
   platformText.textContent = resultData.platform;
   titleText.textContent = resultData.title || 'Tanpa judul';
-  thumbImage.hidden = !resultData.thumbnail;
-  if (resultData.thumbnail) thumbImage.src = resultData.thumbnail;
-  fileList.replaceChildren(...resultData.files.map(makeFileRow));
+  viewerBox.replaceChildren();
+  for (const groupElement of [videoGroup, audioGroup, imageGroup, otherGroup]) groupElement.hidden = true;
+
+  const videoFiles = resultData.files.filter((fileItem) => fileItem.type === 'video');
+  const audioFiles = resultData.files.filter((fileItem) => fileItem.type === 'audio');
+  const imageFiles = resultData.files.filter((fileItem) => fileItem.type === 'image');
+  const otherFiles = resultData.files.filter((fileItem) => fileItem.type === 'file');
+
+  if (videoFiles.length) showVideos(videoFiles, resultData.thumbnail);
+  else if (imageFiles.length) viewerBox.append(makeImage(imageFiles[0].url, 'viewer-image'));
+  else if (resultData.thumbnail) viewerBox.append(makeImage(resultData.thumbnail, 'viewer-image'));
+  viewerBox.hidden = !viewerBox.childElementCount;
+
+  if (audioFiles.length) {
+    audioList.replaceChildren(...audioFiles.map((audioFile, audioNumber) => {
+      const audioDetails = ['Audio', audioFile.bitrate ? audioFile.bitrate + ' kbps' : '', audioFile.extension ? audioFile.extension.toUpperCase() : ''].filter(Boolean).join(' · ');
+      return makeFileRow(audioFile, audioDetails, audioNumber === 0);
+    }));
+    audioGroup.hidden = false;
+  }
+  if (imageFiles.length) {
+    imageGrid.replaceChildren(...imageFiles.map((imageFile, imageNumber) => {
+      const imageCard = document.createElement('div');
+      imageCard.className = 'image-card';
+      imageCard.append(makeImage(imageFile.url, 'image-thumb'), makeDownloadLink(imageFile.url, 'Download ' + (imageNumber + 1), 'file-get'));
+      return imageCard;
+    }));
+    imageGroup.hidden = false;
+  }
+  if (otherFiles.length) {
+    otherList.replaceChildren(...otherFiles.map((otherFile) => makeFileRow(otherFile, otherFile.label || 'File', false)));
+    otherGroup.hidden = false;
+  }
   resultBox.hidden = false;
 }
 

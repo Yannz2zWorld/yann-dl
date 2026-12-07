@@ -63,13 +63,28 @@
 
       <section class="result" id="resultBox" hidden>
         <div class="result-head">
-          <img class="thumb" id="thumbImage" alt="" referrerpolicy="no-referrer" hidden>
-          <div>
-            <p class="platform" id="platformText"></p>
-            <h2 id="titleText"></h2>
-          </div>
+          <p class="platform" id="platformText"></p>
+          <h2 id="titleText"></h2>
         </div>
-        <ul class="files" id="fileList"></ul>
+        <div class="viewer" id="viewerBox"></div>
+
+        <div class="group" id="videoGroup" hidden>
+          <p class="group-title">Pilih resolusi</p>
+          <div class="choose-list" id="videoOptions" role="radiogroup" aria-label="Pilih resolusi"></div>
+          <a class="download-main" id="videoDownload" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" download>Download</a>
+        </div>
+        <div class="group" id="audioGroup" hidden>
+          <p class="group-title">Audio</p>
+          <ul class="files" id="audioList"></ul>
+        </div>
+        <div class="group" id="imageGroup" hidden>
+          <p class="group-title">Gambar</p>
+          <div class="image-grid" id="imageGrid"></div>
+        </div>
+        <div class="group" id="otherGroup" hidden>
+          <p class="group-title">File</p>
+          <ul class="files" id="otherList"></ul>
+        </div>
       </section>
     </section>
 

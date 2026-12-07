@@ -106,21 +106,64 @@ function readMediaType(parentObject, keyName, fileUrl) {
   return 'file';
 }
 
-function readFileLabel(parentObject, keyName, fileType) {
+// platform yang videonya biasa ada watermark. Di platform lain video dianggap tanpa watermark.
+const WATERMARK_PLATFORMS = ['TikTok', 'Douyin', 'CapCut', 'Likee', 'Snack Video', 'Cocofun', 'RedNote'];
+
+function readFileLabel(parentObject, keyName) {
   const keyLabel = PLAIN_LINK_KEYS.test(keyName) ? '' : keyName;
   // type kayak "nowatermark" / "hd" dipakai buat label, type umum (video, audio, ...) nggak
   const typeLabel = parentObject && typeof parentObject.type === 'string' && !/^(video|audio|image|photo|file)$/i.test(parentObject.type) ? parentObject.type : '';
-  let labelText = parentObject
+  const labelText = parentObject
     ? (parentObject.label || parentObject.qualityLabel || parentObject.quality || parentObject.resolution || parentObject.filename || parentObject.name || typeLabel || keyLabel)
     : keyLabel;
-  labelText = String(labelText || '');
-  // video YouTube yang cuma gambar (tanpa audio) dikasih tanda biar user nggak bingung
-  if (fileType === 'video' && parentObject && parentObject.qualityLabel && !parentObject.audioQuality && parentObject.is_audio !== true) labelText += ' (tanpa suara)';
-  return labelText.slice(0, 60);
+  return String(labelText || '').slice(0, 60);
+}
+
+// detail file buat ditampilin: resolusi, watermark, ada suara atau nggak, format, bitrate
+function describeFile(parentObject, keyName, fileType, fileUrl, platformName) {
+  const hintText = [keyName, readFileLabel(parentObject, keyName), parentObject && parentObject.qualityLabel, parentObject && parentObject.quality, parentObject && parentObject.resolution, parentObject && parentObject.type]
+    .filter(Boolean).join(' ').toLowerCase();
+  const mimeText = parentObject ? String(parentObject.mimeType || parentObject.mime || parentObject.mimetype || '').toLowerCase() : '';
+
+  let resolution = null;
+  let resolutionText = '';
+  const pixelMatch = hintText.match(/(\d{3,4})p\b/);
+  if (pixelMatch) resolution = Number(pixelMatch[1]);
+  else if (parentObject && Number(parentObject.height) > 0) resolution = Number(parentObject.height);
+  if (resolution) resolutionText = resolution + 'p';
+  else if (/4k|2160/.test(hintText)) { resolution = 2160; resolutionText = '4K'; }
+  else if (/fhd|full ?hd/.test(hintText)) { resolution = 1080; resolutionText = '1080p'; }
+  else if (/(^|[^a-z])hd([^a-z]|$)|_hd|hd_/.test(hintText)) { resolution = 720; resolutionText = 'HD'; }
+  else if (/(^|[^a-z])sd([^a-z]|$)/.test(hintText)) { resolution = 480; resolutionText = 'SD'; }
+
+  // watermark: false = tanpa WM, true = ada WM, null = belum pasti
+  let watermark = null;
+  if (/no_?watermark|nowm|without.?watermark|tanpa.?wm|no.?wm/.test(hintText)) watermark = false;
+  else if (/watermark|(^|[^a-z])wm([^a-z]|$)/.test(hintText)) watermark = true;
+  else if (!WATERMARK_PLATFORMS.includes(platformName)) watermark = false;
+
+  // video YouTube yang cuma gambar (tanpa audio)
+  let hasAudio = true;
+  if (fileType === 'video' && parentObject) {
+    if (parentObject.qualityLabel && !parentObject.audioQuality && parentObject.is_audio !== true) hasAudio = false;
+    if (/codecs=/.test(mimeText) && !/mp4a|opus|vorbis|aac|ac-3/.test(mimeText)) hasAudio = false;
+    if (parentObject.hasAudio === false || parentObject.has_audio === false) hasAudio = false;
+  }
+
+  const urlExtension = (fileUrl.split('?')[0].match(/\.([a-z0-9]{2,5})$/i) || [])[1];
+  const mimeExtension = (mimeText.match(/^[a-z]+\/([a-z0-9]+)/) || [])[1];
+  const extension = String((parentObject && (parentObject.extension || parentObject.ext)) || urlExtension || mimeExtension || '').toLowerCase().slice(0, 5);
+
+  let bitrate = null;
+  const kbpsMatch = hintText.match(/(\d{2,4})\s?kbps/);
+  if (kbpsMatch) bitrate = Number(kbpsMatch[1]);
+  else if (parentObject && Number(parentObject.bitrate) > 0 && fileType === 'audio') bitrate = Math.round(Number(parentObject.bitrate) / 1000);
+
+  return { label: readFileLabel(parentObject, keyName), resolution, resolutionText, watermark, hasAudio, extension, bitrate };
 }
 
 // jalan ke semua isi hasil, kumpulkan link file + judul + thumbnail. Bentuk hasil tiap sumber beda-beda.
-function collectFiles(resultValue, pageUrl) {
+function collectFiles(resultValue, pageUrl, platformName) {
   const files = [];
   const seenUrls = new Set([pageUrl]);
   let title = '';
@@ -139,7 +182,7 @@ function collectFiles(resultValue, pageUrl) {
       if (SKIPPED_LINK_KEYS.test(keyName) || seenUrls.has(currentValue) || files.length >= MAX_FILES) return;
       seenUrls.add(currentValue);
       const fileType = readMediaType(parentObject, keyName, currentValue);
-      files.push({ url: currentValue, type: fileType, label: readFileLabel(parentObject, keyName, fileType) });
+      files.push({ url: currentValue, type: fileType, ...describeFile(parentObject, keyName, fileType, currentValue, platformName) });
       return;
     }
     if (Array.isArray(currentValue)) {
@@ -162,22 +205,37 @@ function collectFiles(resultValue, pageUrl) {
   return { title: title.slice(0, 200), thumbnail, files };
 }
 
+// video: resolusi terbesar dulu, yang ada suara & tanpa WM didahulukan, mp4 sebelum format lain.
+// Video yang sama persis (resolusi, WM, suara sama) cukup 1. Audio: bitrate terbesar dulu.
 function sortFiles(files) {
   const typeOrder = ['video', 'audio', 'image', 'file'];
-  return files.sort((firstFile, secondFile) =>
+  const watermarkOrder = (fileItem) => (fileItem.watermark === false ? 0 : fileItem.watermark === null ? 1 : 2);
+  files.sort((firstFile, secondFile) =>
     (typeOrder.indexOf(firstFile.type) - typeOrder.indexOf(secondFile.type))
-    || (firstFile.label.includes('tanpa suara') - secondFile.label.includes('tanpa suara')));
+    || ((secondFile.resolution || 0) - (firstFile.resolution || 0))
+    || (Number(secondFile.hasAudio) - Number(firstFile.hasAudio))
+    || (watermarkOrder(firstFile) - watermarkOrder(secondFile))
+    || (Number(secondFile.extension === 'mp4') - Number(firstFile.extension === 'mp4'))
+    || ((secondFile.bitrate || 0) - (firstFile.bitrate || 0)));
+  const seenVideos = new Set();
+  return files.filter((fileItem) => {
+    if (fileItem.type !== 'video' || !fileItem.resolution) return true;
+    const videoKey = [fileItem.resolution, fileItem.watermark, fileItem.hasAudio].join('|');
+    if (seenVideos.has(videoKey)) return false;
+    seenVideos.add(videoKey);
+    return true;
+  });
 }
 
 // coba endpoint satu-satu sampai ada yang ngasih file. null = semua gagal.
-async function tryEndpoints(endpointPaths, pageUrl, startedAt, triedPaths, problems) {
+async function tryEndpoints(endpointPaths, pageUrl, platformName, startedAt, triedPaths, problems) {
   for (const endpointPath of endpointPaths) {
     if (triedPaths.has(endpointPath)) continue;
     const timeLeftMs = TOTAL_TIME_LIMIT_MS - (Date.now() - startedAt);
     if (timeLeftMs < 3000) break;
     triedPaths.add(endpointPath);
     try {
-      const collected = collectFiles(await callEndpoint(endpointPath, pageUrl, timeLeftMs), pageUrl);
+      const collected = collectFiles(await callEndpoint(endpointPath, pageUrl, timeLeftMs), pageUrl, platformName);
       if (collected.files.length) return collected;
       problems.push(endpointPath + ': file nggak ditemukan');
     } catch (error) {
@@ -254,7 +312,7 @@ async function handleDownload(request, response, requestBody) {
   const startedAt = Date.now();
   const triedPaths = new Set();
   const problems = [];
-  const collected = await tryEndpoints([...platform.endpoints, ...AIO_ENDPOINTS], pageUrl.href, startedAt, triedPaths, problems);
+  const collected = await tryEndpoints([...platform.endpoints, ...AIO_ENDPOINTS], pageUrl.href, platform.name, startedAt, triedPaths, problems);
   if (!collected) {
     console.error('Semua endpoint gagal untuk', platform.name, problems.join(' | '));
     return response.status(502).json({ status: false, message: 'Belum bisa ambil file dari link ini. Pastikan linknya publik, atau coba lagi nanti.' });
@@ -262,7 +320,7 @@ async function handleDownload(request, response, requestBody) {
 
   // YouTube: kalau belum ada audio, ambil juga versi audionya
   if (platform.audioEndpoints && !collected.files.some((fileItem) => fileItem.type === 'audio')) {
-    const audioCollected = await tryEndpoints(platform.audioEndpoints, pageUrl.href, startedAt, triedPaths, problems);
+    const audioCollected = await tryEndpoints(platform.audioEndpoints, pageUrl.href, platform.name, startedAt, triedPaths, problems);
     if (audioCollected) {
       const knownUrls = new Set(collected.files.map((fileItem) => fileItem.url));
       collected.files.push(...audioCollected.files.filter((fileItem) => !knownUrls.has(fileItem.url)));
