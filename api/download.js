@@ -85,6 +85,8 @@ async function callEndpoint(endpointPath, pageUrl, timeLeftMs) {
 }
 
 function readMediaType(parentObject, keyName, fileUrl) {
+  // nama key yang jelas audio (contoh: { type: 'video', mp3: '...' }) menang dari type milik induknya
+  if (/^(mp3|audio|music|music_url)$/i.test(keyName || '')) return 'audio';
   // jenis yang ditulis jelas sama sumbernya dipakai duluan
   const statedType = parentObject && String(parentObject.type || parentObject.mediaType || parentObject.media_type || '').toLowerCase();
   if (['video', 'audio', 'image', 'photo'].includes(statedType)) return statedType === 'photo' ? 'image' : statedType;
