@@ -152,7 +152,8 @@ function describeFile(parentObject, keyName, fileType, fileUrl, platformName) {
 
   const urlExtension = (fileUrl.split('?')[0].match(/\.([a-z0-9]{2,5})$/i) || [])[1];
   const mimeExtension = (mimeText.match(/^[a-z]+\/([a-z0-9]+)/) || [])[1];
-  const extension = String((parentObject && (parentObject.extension || parentObject.ext)) || urlExtension || mimeExtension || '').toLowerCase().slice(0, 5);
+  // mimeType video lebih dipercaya, karena ada sumber yang nulis ext m4a buat video mp4
+  const extension = String((fileType === 'video' && mimeText.startsWith('video/') && mimeExtension) || (parentObject && (parentObject.extension || parentObject.ext)) || urlExtension || mimeExtension || '').toLowerCase().slice(0, 5);
 
   let bitrate = null;
   const kbpsMatch = hintText.match(/(\d{2,4})\s?kbps/);
